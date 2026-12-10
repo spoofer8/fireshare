@@ -27,6 +27,8 @@ ALLOWED = [
     ('GET', r'/api/video/nginx-auth'),
     ('POST', r'/api/video/view'),
     ('GET', r'/api/video/[^/]+/views'),
+    ('GET', r'/api/video/details/[^/]+'),
+    ('GET', r'/api/videos/[^/]+/(game|tags)'),
     ('POST', r'/api/video/[^/]+/unlock'),
     ('GET', r'/api/image'),
     ('GET', r'/api/image/(thumbnail|original)'),

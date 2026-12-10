@@ -210,3 +210,12 @@ def test_gate_passes_bearer_requests_to_the_route(client, monkeypatch):
 def test_gate_is_off_unless_enabled(client, monkeypatch):
     monkeypatch.delenv('OIDC_REQUIRE_LOGIN', raising=False)
     assert client.get('/api/folders').status_code != 401
+
+
+def test_share_page_reads_are_allowed_by_item_id():
+    from fireshare import access
+    assert access._allowed('GET', '/api/video/details/abc123')
+    assert access._allowed('GET', '/api/videos/abc123/game')
+    assert access._allowed('GET', '/api/videos/abc123/tags')
+    assert not access._allowed('POST', '/api/video/details/abc123')
+    assert not access._allowed('GET', '/api/videos/dates')
