@@ -33,9 +33,12 @@ def app(tmp_path, monkeypatch):
     monkeypatch.setenv('OIDC_INTERNAL_URL', 'http://casdoor.internal:8000')
     monkeypatch.setenv('OIDC_REDIRECT_URI', 'https://fs.example.test/api/oidc/callback')
     app = create_app()
-    app.config['TESTING'] = True
     with app.app_context():
         upgrade(directory=MIGRATIONS)  # the real migration chain, ending in oidc_sub
+    # The factory's startup patches (e.g. video_info.password_hash) only apply once the
+    # tables exist, which they do after the migrations, so build the app again.
+    app = create_app()
+    app.config['TESTING'] = True
     return app
 
 
@@ -181,3 +184,29 @@ def test_disabled_account_is_refused(client, monkeypatch, app):
 
 def test_status_reports_enabled(client):
     assert client.get('/api/oidc/status').get_json() == {'enabled': True}
+
+
+def test_gate_blocks_listings_without_a_session(client, monkeypatch):
+    monkeypatch.setenv('OIDC_REQUIRE_LOGIN', '1')
+    for path in ['/api/folders', '/api/tags', '/api/games', '/api/videos/dates', '/api/feed/rss',
+                 '/api/videos/public', '/api/admin/users']:
+        assert client.get(path).status_code == 401, path
+
+
+def test_gate_lets_share_link_routes_through(client, monkeypatch):
+    monkeypatch.setenv('OIDC_REQUIRE_LOGIN', '1')
+    # Item routes are allowed past the gate too; they 500 on an unknown id upstream, so the
+    # gate is checked here on the routes that do not need a video to exist.
+    for path in ['/api/config', '/api/loggedin', '/api/release-notes']:
+        assert client.get(path).status_code != 401, path
+
+
+def test_gate_passes_bearer_requests_to_the_route(client, monkeypatch):
+    monkeypatch.setenv('OIDC_REQUIRE_LOGIN', '1')
+    resp = client.get('/api/folders', headers={'Authorization': 'Bearer not-a-real-token'})
+    assert resp.status_code != 401 or resp.get_data(as_text=True) != 'Sign in to continue.'
+
+
+def test_gate_is_off_unless_enabled(client, monkeypatch):
+    monkeypatch.delenv('OIDC_REQUIRE_LOGIN', raising=False)
+    assert client.get('/api/folders').status_code != 401

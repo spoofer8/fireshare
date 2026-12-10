@@ -472,6 +472,8 @@ def create_app(init_schedule=False):
     app.register_blueprint(auth_blueprint)
     from .oidc import oidc as oidc_blueprint
     app.register_blueprint(oidc_blueprint)
+    from .access import install as install_access_gate
+    install_access_gate(app)
 
     # blueprint for api routes
     from .api import api as api_blueprint
