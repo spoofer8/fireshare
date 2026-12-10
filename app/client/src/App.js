@@ -26,6 +26,7 @@ import AuthWrapper from './components/utils/AuthWrapper'
 import LandingRoute from './components/utils/LandingRoute'
 import MainNavbar from './components/nav/MainNavbar'
 import GlobalDragDropOverlay from './components/utils/GlobalDragDropOverlay'
+import SignInGate from './components/utils/SignInGate'
 
 const muitheme = createTheme(darkTheme)
 
@@ -41,6 +42,7 @@ export default function App() {
       <ThemeProvider theme={muitheme}>
         <CssBaseline />
         <GlobalDragDropOverlay>
+          <SignInGate>
           <Routes>
             {/* "/" is not a page of its own: it forwards to whichever page the
                 administrator put at the top of the sidebar. The Videos page it
@@ -241,6 +243,7 @@ export default function App() {
               }
             />
           </Routes>
+          </SignInGate>
         </GlobalDragDropOverlay>
       </ThemeProvider>
     </Router>
