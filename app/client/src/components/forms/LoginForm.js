@@ -5,6 +5,7 @@ import { AuthService, ConfigService } from '../../services'
 import SnackbarAlert from '../alert/SnackbarAlert'
 import logo from '../../assets/logo.png'
 import { getSetting, getUrl, setSetting } from '../../common/utils'
+import { loginMode, localRequested } from '../../common/loginMode.mjs'
 
 const inputSx = {
   '& .MuiOutlinedInput-root': {
@@ -41,12 +42,21 @@ const LoginForm = function () {
   const [code, setCode] = React.useState('')
   const [loading, setLoading] = React.useState(false)
   const [alert, setAlert] = React.useState({ open: false })
-  const [oidcEnabled, setOidcEnabled] = React.useState(false)
+  // 'checking' until the server says whether Casdoor is on; then 'redirect' (Casdoor)
+  // or 'local' (the form, for break-glass or a deployment without Casdoor).
+  const [mode, setMode] = React.useState(() => (localRequested(window.location.search) ? 'local' : 'checking'))
   const navigate = useNavigate()
 
   React.useEffect(() => {
-    AuthService.oidcStatus().then((r) => setOidcEnabled(!!r?.data?.enabled)).catch(() => {})
-  }, [])
+    if (mode !== 'checking') return
+    AuthService.oidcStatus()
+      .then((r) => setMode(loginMode({ oidcEnabled: !!r?.data?.enabled, localRequested: false })))
+      .catch(() => setMode('local'))
+  }, [mode])
+
+  React.useEffect(() => {
+    if (mode === 'redirect') window.location.replace(`${getUrl()}/api/oidc/login`)
+  }, [mode])
 
   async function completeLogin() {
     const config = (await ConfigService.getConfig()).data
@@ -129,6 +139,10 @@ const LoginForm = function () {
       e.preventDefault()
       verifyCode()
     }
+  }
+
+  if (mode !== 'local') {
+    return <Typography sx={{ color: 'rgba(194, 224, 255, 0.6)', fontSize: 14 }}>Redirecting to sign-in…</Typography>
   }
 
   return (
@@ -236,17 +250,6 @@ const LoginForm = function () {
           >
             {loading ? 'Signing in…' : 'Sign in'}
           </Button>
-          {oidcEnabled && (
-            <Button
-              variant="outlined"
-              size="large"
-              fullWidth
-              href={`${getUrl()}/api/oidc/login`}
-              sx={submitButtonSx}
-            >
-              Sign in with Casdoor
-            </Button>
-          )}
         </Box>
       ) : (
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
