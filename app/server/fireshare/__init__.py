@@ -470,6 +470,8 @@ def create_app(init_schedule=False):
     # blueprint for auth routes in our app
     from .auth import auth as auth_blueprint
     app.register_blueprint(auth_blueprint)
+    from .oidc import oidc as oidc_blueprint
+    app.register_blueprint(oidc_blueprint)
 
     # blueprint for api routes
     from .api import api as api_blueprint

@@ -21,6 +21,8 @@ class User(UserMixin, db.Model):
     totp_secret = db.Column(db.String(64), nullable=True)
     mfa_enabled = db.Column(db.Boolean, nullable=False, default=False, server_default='0')
     totp_last_used = db.Column(db.Integer, nullable=True)  # last accepted 30s TOTP timestep, blocks code replay
+    # Casdoor subject ('sub') this user signs in as. Unique, so one Casdoor account maps to one user.
+    oidc_sub = db.Column(db.String(255), unique=True, nullable=True)
 
     # Granted capability keys as a JSON array. Ignored entirely when admin is set.
     permissions = db.Column(db.Text, nullable=True)

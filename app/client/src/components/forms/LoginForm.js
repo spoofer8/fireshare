@@ -4,7 +4,7 @@ import { Box, Typography, TextField, Button, Divider } from '@mui/material'
 import { AuthService, ConfigService } from '../../services'
 import SnackbarAlert from '../alert/SnackbarAlert'
 import logo from '../../assets/logo.png'
-import { getSetting, setSetting } from '../../common/utils'
+import { getSetting, getUrl, setSetting } from '../../common/utils'
 
 const inputSx = {
   '& .MuiOutlinedInput-root': {
@@ -41,7 +41,12 @@ const LoginForm = function () {
   const [code, setCode] = React.useState('')
   const [loading, setLoading] = React.useState(false)
   const [alert, setAlert] = React.useState({ open: false })
+  const [oidcEnabled, setOidcEnabled] = React.useState(false)
   const navigate = useNavigate()
+
+  React.useEffect(() => {
+    AuthService.oidcStatus().then((r) => setOidcEnabled(!!r?.data?.enabled)).catch(() => {})
+  }, [])
 
   async function completeLogin() {
     const config = (await ConfigService.getConfig()).data
@@ -231,6 +236,17 @@ const LoginForm = function () {
           >
             {loading ? 'Signing in…' : 'Sign in'}
           </Button>
+          {oidcEnabled && (
+            <Button
+              variant="outlined"
+              size="large"
+              fullWidth
+              href={`${getUrl()}/api/oidc/login`}
+              sx={submitButtonSx}
+            >
+              Sign in with Casdoor
+            </Button>
+          )}
         </Box>
       ) : (
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>

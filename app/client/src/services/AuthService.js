@@ -25,6 +25,9 @@ class AuthService {
   loginMfa(code) {
     return Api().post('/api/login/mfa', { code })
   }
+  oidcStatus() {
+    return Api().get('/api/oidc/status')
+  }
   getMfaStatus() {
     return Api().get('/api/mfa/status')
   }
