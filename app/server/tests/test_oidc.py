@@ -193,18 +193,22 @@ def test_gate_blocks_listings_without_a_session(client, monkeypatch):
         assert client.get(path).status_code == 401, path
 
 
-def test_gate_lets_share_link_routes_through(client, monkeypatch):
+def test_gate_lets_only_sign_in_endpoints_through(client, monkeypatch):
     monkeypatch.setenv('OIDC_REQUIRE_LOGIN', '1')
-    # Item routes are allowed past the gate too; they 500 on an unknown id upstream, so the
-    # gate is checked here on the routes that do not need a video to exist.
-    for path in ['/api/config', '/api/loggedin', '/api/release-notes']:
+    for path in ['/api/loggedin', '/api/oidc/status']:
         assert client.get(path).status_code != 401, path
+    for path in ['/api/config', '/api/release-notes', '/api/video?id=x', '/api/video/details/x',
+                 '/api/video/poster?id=x', '/api/image?id=x', '/api/game/assets/1/a.webp', '/api/feed/rss']:
+        assert client.get(path).status_code == 401, path
 
 
-def test_gate_passes_bearer_requests_to_the_route(client, monkeypatch):
+def test_bearer_token_passes_only_on_upload_token_paths(client, monkeypatch):
     monkeypatch.setenv('OIDC_REQUIRE_LOGIN', '1')
-    resp = client.get('/api/folders', headers={'Authorization': 'Bearer not-a-real-token'})
-    assert resp.status_code != 401 or resp.get_data(as_text=True) != 'Sign in to continue.'
+    bearer = {'Authorization': 'Bearer not-a-real-token'}
+    assert client.get('/api/folders', headers=bearer).status_code == 401
+    assert client.get('/api/video/details/x', headers=bearer).status_code == 401
+    resp = client.get('/api/upload/token/options', headers=bearer)
+    assert resp.get_data(as_text=True) != 'Sign in to continue.'
 
 
 def test_gate_is_off_unless_enabled(client, monkeypatch):
@@ -212,10 +216,36 @@ def test_gate_is_off_unless_enabled(client, monkeypatch):
     assert client.get('/api/folders').status_code != 401
 
 
-def test_share_page_reads_are_allowed_by_item_id():
+def test_share_page_reads_need_a_session():
     from fireshare import access
-    assert access._allowed('GET', '/api/video/details/abc123')
-    assert access._allowed('GET', '/api/videos/abc123/game')
-    assert access._allowed('GET', '/api/videos/abc123/tags')
-    assert not access._allowed('POST', '/api/video/details/abc123')
-    assert not access._allowed('GET', '/api/videos/dates')
+    assert not access._allowed('GET', '/api/video/details/abc123')
+    assert not access._allowed('GET', '/api/videos/abc123/game')
+    assert not access._allowed('GET', '/api/videos/abc123/tags')
+    assert access._allowed('GET', '/api/loggedin')
+
+
+def test_safe_next_only_keeps_local_paths():
+    from fireshare.oidc import safe_next
+    assert safe_next('/watch/abc') == '/watch/abc'
+    assert safe_next('/videos?tag=x') == '/videos?tag=x'
+    for bad in ['https://evil.example/x', '//evil.example', '/\\evil.example', 'javascript:alert(1)',
+                '/ok\r\nSet-Cookie: x=1', None, '', 'relative/path']:
+        assert safe_next(bad) is None, bad
+
+
+def test_login_returns_to_the_requested_link(client, monkeypatch, app):
+    client.get('/api/oidc/login?next=/watch/abc123')
+    with client.session_transaction() as sess:
+        assert sess['oidc']['next'] == '/watch/abc123'
+    pending = _start_login(client)
+    client.get('/api/oidc/login?next=https://evil.example/')
+    with client.session_transaction() as sess:
+        assert sess['oidc']['next'] is None
+    monkeypatch.setattr(oidc, '_exchange_code', lambda code, verifier: {'id_token': 'x', 'access_token': 'y'})
+    monkeypatch.setattr(oidc, 'verify_id_token', lambda tok, n: {'sub': 'sub-next'})
+    monkeypatch.setattr(oidc, '_fetch_account', lambda tok: {'name': 'nina', 'roles': [{'name': 'fs-viewer'}]})
+    client.get('/api/oidc/login?next=/watch/abc123')
+    with client.session_transaction() as sess:
+        state = sess['oidc']['state']
+    resp = client.get(f'/api/oidc/callback?code=abc&state={state}')
+    assert resp.status_code == 302 and resp.headers['Location'].endswith('/watch/abc123')

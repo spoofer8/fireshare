@@ -2,12 +2,12 @@ import React from 'react'
 import { useLocation } from 'react-router-dom'
 import { AuthService } from '../../services'
 import { getUrl } from '../../common/utils'
-import { needsSignIn } from '../../common/loginMode.mjs'
+import { needsSignIn, oidcLoginHref } from '../../common/loginMode.mjs'
 
 // With Casdoor on, a logged-out visitor is sent straight to Casdoor from any page
 // except the public ones (see needsSignIn). Off, it does nothing.
 export default function SignInGate({ children }) {
-  const { pathname } = useLocation()
+  const { pathname, search } = useLocation()
   const [state, setState] = React.useState('checking')
 
   React.useEffect(() => {
@@ -29,8 +29,8 @@ export default function SignInGate({ children }) {
   }, [pathname])
 
   React.useEffect(() => {
-    if (state === 'redirect') window.location.replace(`${getUrl()}/api/oidc/login`)
-  }, [state])
+    if (state === 'redirect') window.location.replace(oidcLoginHref(getUrl(), pathname + search))
+  }, [state, pathname, search])
 
   return state === 'ok' ? children : null
 }

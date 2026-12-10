@@ -28,9 +28,11 @@ test('logged-out visitors are sent to Casdoor for every page except the public o
   }
 });
 
-test('share links and the sign-in pages stay open while logged out', () => {
+test('only the sign-in and invite pages stay open while logged out; share links need a session', () => {
   const out = { oidcEnabled: true, authenticated: false }
-  for (const path of ['/watch/9cf26baa90111bd9a2696557f8049554', '/image/abc', '/login', '/setup-password']) {
+  assert.equal(needsSignIn({ ...out, path: '/watch/9cf26baa90111bd9a2696557f8049554' }), true)
+  assert.equal(needsSignIn({ ...out, path: '/image/abc' }), true)
+  for (const path of ['/login', '/setup-password']) {
     assert.equal(needsSignIn({ ...out, path }), false, path)
   }
 });
@@ -39,3 +41,12 @@ test('signed-in users and deployments without Casdoor are never sent to Casdoor'
   assert.equal(needsSignIn({ oidcEnabled: true, authenticated: true, path: '/home' }), false);
   assert.equal(needsSignIn({ oidcEnabled: false, authenticated: false, path: '/home' }), false);
 });
+
+import { oidcLoginHref } from './loginMode.mjs'
+
+test('the sign-in link returns the browser to the page it came from', () => {
+  assert.equal(
+    oidcLoginHref('https://clips.umair.cloud', '/watch/abc?t=5'),
+    'https://clips.umair.cloud/api/oidc/login?next=%2Fwatch%2Fabc%3Ft%3D5',
+  )
+})

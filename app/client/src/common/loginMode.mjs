@@ -10,11 +10,16 @@ export function localRequested(search) {
   return new URLSearchParams(search).get('local') === '1'
 }
 
-// Pages anyone may open without signing in: the sign-in form, the invite setup page,
-// and share links (one video or one image by id).
-const PUBLIC_PATHS = [/^\/login$/, /^\/setup-password$/, /^\/watch\/[^/]+$/, /^\/image\/[^/]+$/]
+// Pages anyone may open without signing in: only the sign-in form and the invite setup page.
+// Share links need a session too.
+const PUBLIC_PATHS = [/^\/login$/, /^\/setup-password$/]
 
 // With Casdoor on, a page other than a public one needs a signed-in user.
 export function needsSignIn({ oidcEnabled, authenticated, path }) {
   return Boolean(oidcEnabled) && !authenticated && !PUBLIC_PATHS.some((re) => re.test(path))
+}
+
+// The Casdoor sign-in URL, which returns the browser to `next` (a path on this site) afterwards.
+export function oidcLoginHref(baseUrl, next) {
+  return `${baseUrl}/api/oidc/login?next=${encodeURIComponent(next)}`
 }

@@ -137,6 +137,18 @@ def oidc_status():
     return {'enabled': enabled()}
 
 
+def safe_next(value):
+    """A path on this site to return to after sign-in, or None. Anything else is dropped,
+    so the sign-in cannot be used to send people to another site."""
+    if not isinstance(value, str) or len(value) > 2048:
+        return None
+    if not value.startswith('/') or value.startswith('//') or value.startswith('/\\'):
+        return None
+    if any(ord(ch) < 32 for ch in value):
+        return None
+    return value
+
+
 @oidc.route('/api/oidc/login')
 def oidc_login():
     if not enabled():
@@ -144,7 +156,8 @@ def oidc_login():
     verifier = secrets.token_urlsafe(64)
     state = secrets.token_urlsafe(32)
     nonce = secrets.token_urlsafe(32)
-    session['oidc'] = {'state': state, 'nonce': nonce, 'verifier': verifier}
+    session['oidc'] = {'state': state, 'nonce': nonce, 'verifier': verifier,
+                       'next': safe_next(request.args.get('next'))}
     challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b'=').decode()
     query = urlencode({
         'client_id': _env('OIDC_CLIENT_ID'),
@@ -182,4 +195,4 @@ def oidc_callback():
     _apply_access(user, *access)
     login_user(user, remember=True)
     _record_login(user)
-    return redirect('/')
+    return redirect(pending.get('next') or '/')
